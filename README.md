@@ -1,73 +1,157 @@
-# 栖屿 · NAS 内网门户
+# NAS Panel
 
-在项目目录创建 .env 文件，填写 ADMIN_PASSWORD=你的初始管理员密码（至少 8 位），然后运行以下命令。
+NAS Panel is a self-hosted start page for services on your local network. It gives everyone a shared, tablet-style desktop for opening web apps, with a persistent Dock, folders, widgets, and an application launcher. An administrator configures the layout from the browser. The server uses Python and SQLite and runs in a single container.
+
+## Features
+
+- **Shared desktop** with multiple pages, folders, and a persistent Dock. Add service URLs manually and arrange items in the layout editor.
+- **Application launcher** with local app search and categories generated from configured services, including those inside folders. Press **Ctrl + Space** or click the first Dock icon.
+- **Desktop widgets** for the clock, calendar, and Google web search. The launcher searches your configured services.
+- **Appearance settings** for wallpapers, service icon colors, custom icon URLs, and Dock magnification. Built-in Dock icons use inline SVG.
+- **Shared PIN lock** that controls access to the portal. Administrator settings have a separate password.
+
+## Deploy on a NAS
+
+Install Docker and Docker Compose, or use your NAS's container manager with Compose support. The [Docker Hub image](https://hub.docker.com/r/zhangyang23331/nas-panel/tags) is available for Linux on AMD64 (`x86_64`) and ARM64 (`aarch64`).
+
+Copy [compose.hub.yaml](compose.hub.yaml) to the NAS, or paste it into a Compose project in your container manager. Set `ADMIN_PASSWORD` to a new password of at least eight characters, and replace the host path in `volumes` with a writable directory on your NAS.
+
+```yaml
+services:
+  nas-panel:
+    image: zhangyang23331/nas-panel:2026.12.03
+    container_name: nas-panel
+    restart: unless-stopped
+    environment:
+      ADMIN_PASSWORD: "replace-with-a-strong-password"
+    ports:
+      - "16000:8080"
+    volumes:
+      - /volume3/docker/nas-panel/.data:/data
+```
+
+Run these commands from the directory containing the saved Compose file, or deploy the project in your NAS interface.
+
+```sh
+docker compose -f compose.hub.yaml pull
+docker compose -f compose.hub.yaml up -d
+```
+
+On a device that can reach the NAS, open `http://NAS_IP:16000`, replacing `NAS_IP` with the NAS's LAN address. For example, if the NAS is at `192.168.1.50`, open `http://192.168.1.50:16000`. Use the Settings icon in the Dock to sign in.
+
+The Compose file pins a published release. To run the code in this repository, including changes made after that image was published, build from source.
+
+### Ports and configuration
+
+The checked-in Compose files read these values from the environment or a `.env` file next to the Compose file.
+
+| Setting | Default | Purpose |
+| --- | --- | --- |
+| `PORT` | `16000` | Port published on the NAS. This is the port you use in the browser. |
+| `CONTAINER_PORT` | `8080` | HTTP listener inside the container. Compose also uses it as the mapping target. |
+| `ADMIN_PASSWORD` | Set before first startup | Initial administrator password. In `compose.hub.yaml`, change the value directly in the YAML. |
+| `NAS_PANEL_DATA_DIR` | `./.data` | Host data directory in `compose.image.yaml`. In `compose.hub.yaml`, edit the bind mount directly. |
+| `NAS_PANEL_IMAGE` | `nas-panel:2026.11.24` | Image reference used by `compose.image.yaml`. Set it to the exact tag you loaded or want to deploy. |
+
+For example, set `PORT=18000` to move the browser URL to `http://NAS_IP:18000`. If you use a static mapping, change the left side to `18000:8080`. To change the internal port in a static Compose file, set the container's `PORT` environment variable and change the right side of the mapping to match.
+
+The initial password is used when SQLite creates the portal database. Change an existing administrator password in **Settings → Security and Time**. For remote access to the portal, use a trusted HTTPS reverse proxy or a VPN.
+
+## Use the portal
+
+1. **Add a service.** Open the Dock's Settings icon, sign in, and add an item under **Desktop Layout**. Enter the service name, HTTP or HTTPS URL, and launcher category. Choose a page and optionally a folder and position.
+2. **Organize the desktop.** Add pages or folders in Settings. Drag items in the layout editor or use the move controls. Use **Add to Dock** for services you want visible from every page.
+3. **Open services.** Clicking a service opens it in the current tab. Use the service's context menu to open it in a new tab. The launcher lists configured services, and its **All** tab shows every service. Uncategorized apps appear under **Other**.
+4. **Save changes.** Confirm changes in the item editor, then click **Save Settings** in the settings window to persist them.
+
+### Icons and wallpapers
+
+- **Service icons.** Paste an HTTP or HTTPS image URL, or use the automatic lookup to match a service name or hostname against [Dashboard Icons](https://github.com/homarr-labs/dashboard-icons). You can also set the icon's background color.
+- **Dock icons.** Under **Dock** settings, set image URLs for the launcher, Settings, and Lock icons, or restore their built-in SVGs. Set the peak magnification to **1.0×–3.0×**. The default is **1.7×**, and **1.0×** disables magnification.
+- **Wallpaper.** Choose a solid color, select an image from the wallpaper library, or add a named image URL in **Wallpaper** settings. The desktop and lock screen use the same saved wallpaper. Each client needs access to the image URL. Eligible image responses can be cached by the browser. Images that disallow cross-origin reads use the browser's normal image loading and caching behavior.
+
+On upgrade from a release that stored uploaded images, legacy image settings may be recorded in the database's `legacy_image_config` table. Local wallpaper paths and uploaded service icons fall back to defaults, and you can assign new image URLs in Settings.
+
+### Shared PIN lock
+
+In **Settings → Security and Time**, explicitly enable **Change Shared PIN** and enter four to twelve digits. Once a PIN is saved, any visitor can lock the portal using the Dock's Lock icon. Click the lock screen or press a key to reveal PIN entry. A successful unlock clears the shared lock.
+
+The current source checks shared state when a page first opens and after actions such as signing in, saving, locking, and unlocking. Other already-open tabs see those changes when they refresh. This lock governs the portal. The linked services control their own access.
+
+## Build from source
+
+Clone the repository and create a `.env` file in the project directory.
+
+```sh
+git clone https://github.com/expdsn/nas-panel.git
+cd nas-panel
+```
+
+```dotenv
+ADMIN_PASSWORD=replace-with-a-strong-password
+PORT=16000
+```
 
 ```sh
 docker compose up -d --build
 ```
 
-浏览器访问 http://服务器内网IP:16000 。要更换宿主机端口，可在 .env 增加 PORT=8081。初始密码仅在空数据卷首次启动时读取，后续在设置中更改。建议使用受信任的内网 HTTPS 反向代理保护密码与 PIN 的传输。
+Open `http://localhost:16000` locally, or use the host's LAN IP from another device. This Compose setup stores SQLite in the `portal-data` named volume.
 
-点击齿轮输入管理员密码，添加服务或组件，指定页码和位置。勾选「加入 Dock」固定常用服务。项目编辑页点「确定」后，在设置主页点「保存」提交更改。首次设置 PIN 后，任意访客都可通过小锁锁住全员桌面。任意一人输入正确 PIN 后即解除全局锁定。页面首次打开和当前设备完成登录、锁定、解锁或保存等操作后检查状态。其他已打开的页面需刷新才能看到变化。
-
-SQLite 数据库位于命名卷 portal-data，包含布局、图片外链及密码摘要。更新时重新运行启动命令。备份前停止容器并复制数据卷。不要使用 docker compose down -v，除非希望清空数据。
-
-本机也可直接设置 ADMIN_PASSWORD 环境变量并运行 python3 server.py。默认使用当前目录下的 data 文件夹。
-
-默认桌面与锁屏使用蓝灰纯色。在「设置 → 壁纸」中可选择颜色并保存。也可以在此填写名称和 HTTP(S) 图片地址，点击「添加并选用」，再保存设置。桌面和锁屏共用所选壁纸。每台设备都需要能访问图片地址，可以使用 NAS 静态文件服务。
-
-服务图标支持直接粘贴外链，也可按名称或域名从 [Dashboard Icons](https://github.com/homarr-labs/dashboard-icons) 匹配 CDN 地址。系统图标由内嵌 SVG 绘制。首次升级时，原本使用上传图片或旧本地路径的配置会备份到同一数据库的 `legacy_image_config` 表。旧本地壁纸回退到默认纯色，海岸图仍可在壁纸库选用，旧服务图标回退到默认显示，可在设置中重新指定。
-
-## 使用预构建镜像
-
-离线部署时，按 NAS 架构复制对应的镜像包。运行 `uname -m` 可查看架构，`x86_64` 对应 amd64，`aarch64` 对应 arm64。导入镜像后，将 compose.image.yaml 和包含 ADMIN_PASSWORD 的 .env 放在同一个目录，再启动服务。
+You can also run the server directly with Python 3.9 or later. This example matches the Compose host port and stores the database in the project's `data` directory.
 
 ```sh
-docker load -i nas-panel-2026.11.24-amd64.tar.gz
-docker compose -f compose.image.yaml up -d
+ADMIN_PASSWORD=replace-with-a-strong-password PORT=16000 python3 server.py
 ```
 
-ARM64 设备请把导入命令中的文件名换成 nas-panel-2026.11.24-arm64.tar.gz。访问 NAS 的内网 IP 和 .env 中的 PORT，默认端口为 16000。镜像包含页面和内置资源，数据库保存在项目旁的 `.data/portal.db`。若要换到另一个 NAS 共享目录，在 .env 中设置 `NAS_PANEL_DATA_DIR=/你的共享目录/nas-panel-data`。目录初始化服务会设置挂载目录的所有者，供以非 root 用户运行的门户写入。自定义路径请使用允许设置目录所有者的 NAS 本地共享目录。
+### Deploy an image offline
 
-### 从旧镜像部署的数据卷迁移
-
-更新 Compose 文件前，把旧文件复制为 `compose.image.old.yaml`，并在同一项目目录导出数据库。已有备份文件时请换个文件名。
+On an internet-connected machine, pull the image for the NAS's architecture and save it as a tar archive. Replace `linux/amd64` with `linux/arm64` for ARM64.
 
 ```sh
-docker compose -f compose.image.old.yaml exec -T portal python -c 'import sqlite3,sys; db=sqlite3.connect("/data/portal.db"); sys.stdout.buffer.write(db.serialize())' > portal-backup.db
+docker pull --platform linux/amd64 zhangyang23331/nas-panel:2026.12.03
+docker save -o nas-panel.tar zhangyang23331/nas-panel:2026.12.03
 ```
 
-用新版 Compose 启动门户前，导入备份。恢复命令会在数据库已存在时退出，避免覆盖已有数据。
+Transfer the archive and `compose.hub.yaml` to the NAS. Configure the password and host data path, then load and start the image.
 
 ```sh
-docker compose -f compose.image.yaml run --rm -T portal python -c 'import sqlite3,sys; db=sqlite3.connect(":memory:"); db.deserialize(sys.stdin.buffer.read()); db.execute("SELECT id FROM portal").fetchone(); open("/data/portal.db","xb").write(db.serialize())' < portal-backup.db
-docker compose -f compose.image.yaml up -d
+docker load -i nas-panel.tar
+docker compose -f compose.hub.yaml up -d --pull never
 ```
 
+## Back up and upgrade
 
-## 发布到 Docker Hub
+The portal state is stored in `portal.db`. The Docker Hub Compose file bind-mounts the NAS directory to `/data`, and the source Compose file mounts a named volume at the same location. For a filesystem backup, stop the container first and copy the data directory or back up the named volume. Keep the backup private because it contains portal configuration and credential hashes.
 
-在 Docker Hub 创建镜像仓库，再在 GitHub 仓库的 Actions 设置中添加变量 DOCKERHUB_IMAGE（例如你的命名空间/nas-panel）、DOCKERHUB_USERNAME，以及具有推送权限的 DOCKERHUB_TOKEN 密钥。运行 **Publish to Docker Hub** 工作流，填写版本号。同一个版本标签包含 linux/amd64 和 linux/arm64。
+To upgrade the Docker Hub deployment, back up the database, update the image tag, and run `pull` and `up -d` again using the same Compose project and data mount. To upgrade a source deployment, update the checkout and rerun `docker compose up -d --build`. Using `docker compose down -v` removes the source deployment's named data volume.
 
-也可以在本机登录 Docker Hub 后用 Buildx 发布。替换下面的仓库名和版本。
+If you migrate from the named volume to a NAS bind mount, stop the original container and copy its database into the new data directory before the first startup. Keep the original volume until you have confirmed that the new container shows the existing layout.
+
+## Troubleshooting
+
+```sh
+docker compose -f compose.hub.yaml ps
+docker compose -f compose.hub.yaml logs --tail=100 nas-panel
+```
+
+| Symptom | Check |
+| --- | --- |
+| Browser cannot connect | Confirm that the container is running, the NAS publishes the expected host port, and the client can reach that port. Keep the Compose mapping target aligned with the app's internal listener. |
+| `sqlite3.OperationalError: unable to open database file` | Check that the bind mount points to the intended NAS directory and supports ownership and permission changes. The published image prepares `/data` before dropping privileges. |
+| Password in Compose has no effect | A database already exists. The configured initial password applies only when the portal is created. |
+| Docker Hub pull times out | Check NAS connectivity to Docker Hub or use the offline image procedure. |
+| Image shows a platform mismatch | Use the tag for the correct architecture, or re-export an offline archive with the NAS platform selected. |
+| An icon or wallpaper fails to load | Open its direct URL from the client device and check that it returns an image and is accessible from the portal's HTTP or HTTPS context. |
+
+## Publish an image
+
+The repository includes a manually triggered **Publish to Docker Hub** GitHub Actions workflow. Configure the repository variables `DOCKERHUB_IMAGE` and `DOCKERHUB_USERNAME`, and add a push-capable `DOCKERHUB_TOKEN` secret. Run the workflow with a version tag to publish Linux AMD64 and ARM64 images.
+
+You can also publish locally using Docker Buildx.
 
 ```sh
 docker login
 docker buildx build --platform linux/amd64,linux/arm64 \
-  -t YOUR_NAMESPACE/nas-panel:2026.11.24 --push .
+  -t YOUR_NAMESPACE/nas-panel:YOUR_VERSION --push .
 ```
-
-在 NAS 的 .env 设置 NAS_PANEL_IMAGE=你的命名空间/nas-panel:2026.11.24，然后执行以下命令。升级时更换版本号，在同一个 Compose 项目目录再次运行。
-
-```sh
-docker compose -f compose.image.yaml pull
-docker compose -f compose.image.yaml up -d
-```
-
-### NAS 单服务部署
-
-[compose.hub.yaml](compose.hub.yaml) 使用 Docker Hub 的权限修复版镜像，默认将 NAS 的 `/volume3/docker/nas-panel/.data` 挂载到容器。镜像从 `2026.11.24-r1` 起在启动时准备挂载目录和 SQLite 文件的权限，随后以非 root 用户运行。升级已有部署时，只更改镜像标签，保留当前数据库挂载路径。
-
-部署完成后，在同一内网的浏览器打开 `http://NAS内网IP:16000`。若要更改访问端口，可在 Compose 同目录的 `.env` 写入 `PORT=8301`，或在 NAS 的 Compose 编辑器里把端口映射改成 `"8301:8080"`。重新部署后访问 `http://NAS内网IP:8301`。
-
-要修改容器的 HTTP 监听端口，可在 Compose 同目录的 `.env` 增加 `CONTAINER_PORT=8081`。Compose 会同时更新容器的 `PORT` 环境变量和端口映射。NAS 对外端口继续由 `PORT` 决定，默认是 16000。
