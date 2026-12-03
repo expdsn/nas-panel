@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>栖屿 · 内网门户</title
+  ><link rel="stylesheet" href="/style.css" />
+  <body>
+    <header>
+      <span id="today"></span>
+    </header>
+    <main>
+      
+      <h1 id="title"></h1>
+      <section id="grid"></section>
+    </main>
+    <footer>
+      <nav id="pages" aria-label="桌面分页"></nav>
+      <div class="dock-tray"><div id="dock" role="group" aria-label="程序坞"></div></div>
+    </footer>
+    <section id="lockScreen" tabindex="-1" hidden aria-label="锁屏">
+      <div class="lock-face">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7.5 10V7a4.5 4.5 0 0 1 9 0v3"/><rect x="5" y="10" width="14" height="11" rx="3"/></svg>
+        <p id="lockDate"></p><time id="lockTime"></time>
+      </div>
+      <form id="unlockForm" hidden>
+        <label for="sharedPin">输入共享 PIN</label>
+        <div class="pin-digits">
+          <div id="pinDots" aria-hidden="true"></div>
+          <input id="sharedPin" required type="password" inputmode="numeric" maxlength="12" autocomplete="off" aria-describedby="pinMessage">
+        </div>
+        <button type="submit">解锁所有设备</button>
+        <p id="pinMessage" role="alert"></p>
+      </form>
+    </section>
+    <div id="dockTip" aria-hidden="true" hidden></div>
+    <dialog id="modal"><div id="content"></div></dialog>
+    <dialog id="menu" aria-label="服务快捷菜单"></dialog>
+    <div id="toast" role="status"></div>
+    <script src="/wallpaper-cache.js"></script>
+    <script src="/app.js"></script>
+  </body>
+</html>
